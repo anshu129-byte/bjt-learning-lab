@@ -1,0 +1,323 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* Typography Tokens */
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Spacing Scale (4px, 8px, 12px, 16px, 24px, 32px) */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+
+    /* Radii & Shadows */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 10px;
+    --card-padding: 20px;
+    --layout-max-w: 1440px;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
+
+    /* Light Bench Palette */
+    --bg-canvas: #f5f4f0;
+    --bg-surface: #ffffff;
+    --bg-surface-alt: #eeece6;
+    --bg-bench: #111419;
+    --bg-bench-panel: #191e26;
+    --border-subtle: #dedcd4;
+    --border-strong: #c7c4ba;
+    --border-bench: #2a313d;
+    --text-primary: #111418;
+    --text-secondary: #434954;
+    --text-muted: #68707d;
+
+    /* Brand & Engineering Status Accents */
+    --accent-orange: #ff5a1f;
+    --accent-orange-hover: #e64910;
+    --accent-blue: #3b7197;
+    --accent-blue-soft: #63a4d1;
+    --status-active: #10b981;
+    --status-sat: #f59e0b;
+    --status-cutoff: #ef4444;
+    --status-reverse: #6366f1;
+  }
+
+  .dark {
+    /* Dark Engineering Workstation Palette */
+    --bg-canvas: #0d1015;
+    --bg-surface: #151921;
+    --bg-surface-alt: #1c222d;
+    --bg-bench: #0a0d12;
+    --bg-bench-panel: #131820;
+    --border-subtle: #252c38;
+    --border-strong: #364050;
+    --border-bench: #262e3b;
+    --text-primary: #f2f4f8;
+    --text-secondary: #b4bdcc;
+    --text-muted: #8691a4;
+    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: clip;
+    line-height: 1.55;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* =========================================================
+   Reusable Design System Typography & Surface Classes
+   ========================================================= */
+
+/* Page title: 28-32px, weight 700 */
+.lab-page-title {
+  font-family: var(--font-sans);
+  font-size: clamp(1.75rem, 2.2vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Section heading: 20-24px, weight 600 */
+.lab-section-title {
+  font-family: var(--font-sans);
+  font-size: clamp(1.25rem, 1.5vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Card heading: 16-19px, weight 600 */
+.lab-card-title {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Body text: 14-16px, line-height 1.5-1.7 */
+.lab-body {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Secondary description: 13-14px, muted neutral */
+.lab-desc {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Technical readings: 14-16px monospace */
+.lab-reading {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small label: 11-12px, restrained */
+.lab-label {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+/* Formula / equation container safe wrapping */
+.lab-formula {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Standard engineering card container */
+.lab-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Precision engineering grid background for instrument canvases */
+.lab-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(18, 20, 23, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(18, 20, 23, 0.045) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.lab-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Custom precision range input */
+input[type="range"].lab-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-strong);
+  outline: none;
+}
+
+input[type="range"].lab-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: #42d7f5;
+  border: 1.5px solid #07111f;
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+input[type="range"].lab-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: #42d7f5;
+  border: 1.5px solid #07111f;
+  cursor: pointer;
+}
+
+/* Phase 2 - engineering lab visual foundation */
+:root {
+  --bg-canvas: #edf3fa;
+  --bg-surface: #f8fbff;
+  --bg-surface-alt: #e3edf7;
+  --bg-bench: #0b1929;
+  --bg-bench-panel: #13243a;
+  --border-subtle: #c8d6e6;
+  --border-strong: #91a8c0;
+  --border-bench: #263950;
+  --text-primary: #142337;
+  --text-secondary: #465c73;
+  --text-muted: #61758d;
+  --accent-orange: #42d7f5;
+  --accent-orange-hover: #5a92ff;
+  --accent-blue: #5a92ff;
+  --accent-blue-soft: #42d7f5;
+  --status-active: #42d3a0;
+  --status-sat: #f3b64a;
+  --status-cutoff: #ff7482;
+  --status-reverse: #a591ff;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --card-padding: 24px;
+  --shadow-card: 0 10px 32px rgba(18, 48, 82, 0.08);
+}
+
+.dark {
+  --bg-canvas: #050d18;
+  --bg-surface: #0a1626;
+  --bg-surface-alt: #112239;
+  --bg-bench: #050d18;
+  --bg-bench-panel: #0b1929;
+  --border-subtle: #20344c;
+  --border-strong: #38516f;
+  --border-bench: #20344c;
+  --text-primary: #f3f8ff;
+  --text-secondary: #bdcde0;
+  --text-muted: #8ca1ba;
+}
+
+html:not(.dark) body {
+  background-image: radial-gradient(ellipse at 50% -24%, rgba(49, 136, 207, 0.08), transparent 55%);
+}
+
+html.dark body {
+  background-image: radial-gradient(ellipse at 50% -24%, rgba(49, 136, 207, 0.15), transparent 55%);
+}
+
+.lab-card {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.lab-card:hover {
+  border-color: color-mix(in srgb, var(--accent-blue) 42%, var(--border-subtle));
+}
+
+:where(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--accent-orange);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.study-guide-block {
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--bg-surface-alt) 78%, transparent), var(--bg-surface));
+  padding: clamp(16px, 2vw, 22px);
+}
+
+@media (max-width: 640px) {
+  .lab-page-title { font-size: clamp(1.65rem, 8vw, 2.1rem); }
+  .study-guide [aria-label="Related lab activities"] button { width: 100%; }
+  .study-guide [aria-label="Related lab activities"] button span { display: block; margin: 4px 0 0; }
+}
