@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Activity,
   ArrowRight,
   BookOpen,
+  Calculator,
   CheckCircle2,
   CircuitBoard,
   Cpu,
@@ -16,6 +17,8 @@ import { LEARNING_MODULES } from '../data/learningModules';
 import { PRACTICAL_EXPERIMENTS } from '../data/practicalExperiments';
 import { LabProgressState } from '../hooks/useLabProgress';
 import { PageId } from '../types/bjt';
+import { BjtCarrierCanvas } from '../components/lab/BjtCarrierCanvas';
+import { simulateBjt } from '../simulation/bjtModel';
 
 interface DashboardPageProps {
   progress: LabProgressState;
@@ -23,6 +26,21 @@ interface DashboardPageProps {
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNavigate }) => {
+  const previewSim = useMemo(
+    () =>
+      simulateBjt({
+        type: 'NPN',
+        vbeDrive: 0.72,
+        vceSupply: 5,
+        ibTargetUa: 60,
+        driveMode: 'voltage',
+        betaF: 100,
+        betaR: 3,
+        forceReverseActive: false,
+      }),
+    []
+  );
+
   const totalLessons = LEARNING_MODULES.reduce((acc, m) => acc + m.lessons.length, 0);
   const completedCount = progress.completedLessons.length;
   const pct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
@@ -34,105 +52,97 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNaviga
   })();
 
   return (
-    <div className="dashboard-page space-y-10 lg:space-y-12 px-2 sm:px-4 xl:px-5">
-      {/* Hero & Progress Telemetry */}
-      <section className="lab-card overflow-hidden">
+    <div className="dashboard-page mx-auto w-full max-w-[1440px] space-y-12 lg:space-y-16">
+      {/* Hero */}
+      <section className="lab-card overflow-hidden border-[#263B53] bg-[#101D2E] shadow-xl shadow-[#101D2E]/15">
         <div className="grid grid-cols-1 lg:grid-cols-12">
-          <div className="lg:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-6 min-w-0">
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-[#42d7f5]/12 text-[#42d7f5] border border-[#42d7f5]/30 font-medium">
-                  Workbench · BJT-LAB v1.0
-                </span>
-                <span className="text-xs text-[var(--text-muted)]">
-                  Understand Electronics. Experiment. Discover.
-                </span>
-              </div>
-              <h1 className="lab-page-title">
-                Bipolar Junction Transistor <span className="text-[#42d7f5]">Engineering Laboratory</span>
+          <div className="flex min-w-0 flex-col justify-center gap-7 px-5 py-8 sm:px-8 sm:py-10 lg:col-span-7 xl:px-12 xl:py-12">
+            <div className="space-y-5">
+              <span className="inline-flex w-fit items-center rounded-full border border-[#E9AD58]/35 bg-[#E9AD58]/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E9AD58]">
+                Workbench · BJT LAB v1.0
+              </span>
+              <p className="text-xs font-medium tracking-wide text-[#C2CFDC]">Understand Electronics. Experiment. Discover.</p>
+              <h1 className="max-w-2xl text-4xl font-semibold leading-[1.08] tracking-tight text-[#F4F6F8] sm:text-5xl xl:text-[3.5rem]">
+                Bipolar Junction Transistor <span className="text-[#27B7A5]">Engineering Laboratory</span>
               </h1>
-              <p className="lab-body text-[var(--text-secondary)] max-w-2xl">
-                Explore carrier transport, junction depletion mechanics, operating regimes, and
-                characteristic curves through live interactive apparatus built for B.Tech ECE and
-                electronics engineering mastery.
+              <p className="max-w-xl text-[15px] leading-7 text-[#D5DFE8] sm:text-base sm:leading-8">
+                Explore carrier transport, junction depletion, operating regions, and characteristic curves through interactive lessons and hands-on simulations for B.Tech ECE and electronics study.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <button
                 onClick={() => onNavigate('lab')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#42d7f5] hover:bg-[#5a92ff] text-[#07111f] text-sm font-medium transition-colors cursor-pointer"
+                className="group flex min-h-32 cursor-pointer flex-col justify-between rounded-xl bg-[#27B7A5] p-4 text-left text-[#101D2E] shadow-lg shadow-black/10 transition hover:bg-[#35c5b3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9AD58] sm:p-5"
               >
-                <Activity className="w-4 h-4" />
-                Launch Visual BJT Lab
-                <ArrowRight className="w-4 h-4" />
+                <span className="flex w-full items-center justify-between">
+                  <Activity className="h-5 w-5" />
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </span>
+                <span>
+                  <span className="block text-sm font-bold sm:text-base">Explore the Visual BJT Lab</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-[#163A3B] sm:text-sm">Watch carriers move through an animated transistor.</span>
+                </span>
               </button>
+
               <button
-                onClick={() =>
-                  onNavigate('learn', {
-                    moduleId: progress.lastLesson?.moduleId ?? 'mod-1',
-                    lessonId: progress.lastLesson?.lessonId ?? 'm1-what-is-transistor',
-                  })
-                }
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[var(--bg-surface-alt)] hover:border-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-sm font-medium transition-colors cursor-pointer"
+                onClick={() => onNavigate('learn', { moduleId: 'mod-5', lessonId: 'm5-numerical-solver' })}
+                className="group flex min-h-32 cursor-pointer flex-col justify-between rounded-xl border border-[#8194A8]/35 bg-[#263B53] p-4 text-left text-[#F4F6F8] transition hover:border-[#E9AD58]/65 hover:bg-[#2D4662] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9AD58] sm:p-5"
               >
-                <Play className="w-4 h-4 text-[#5a92ff] dark:text-[#42d7f5]" />
-                <span>Continue: {progress.lastLesson?.title ?? 'Module 1'}</span>
+                <span className="flex w-full items-center justify-between text-[#E9AD58]">
+                  <Calculator className="h-5 w-5" />
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </span>
+                <span>
+                  <span className="block text-sm font-bold sm:text-base">Interactive Numerical Problem Solver</span>
+                  <span className="mt-1 block text-xs leading-relaxed text-[#D5DFE8] sm:text-sm">Work through bias and load-line problems step by step.</span>
+                </span>
               </button>
             </div>
+
+            <button
+              onClick={() =>
+                onNavigate('learn', {
+                  moduleId: progress.lastLesson?.moduleId ?? 'mod-1',
+                  lessonId: progress.lastLesson?.lessonId ?? 'm1-what-is-transistor',
+                })
+              }
+              className="inline-flex w-fit cursor-pointer items-center gap-2 text-sm font-medium text-[#D5DFE8] transition hover:text-[#F4F6F8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E9AD58]"
+            >
+              <Play className="h-4 w-4 text-[#E9AD58]" />
+              Continue {progress.lastLesson?.title ? `learning: ${progress.lastLesson.title}` : 'with Module 1'}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
           </div>
 
-          {/* Right Telemetry Summary Box */}
-          <div className="lg:col-span-4 bg-[var(--bg-bench)] text-slate-100 p-6 flex flex-col justify-between gap-5 border-t lg:border-t-0 lg:border-l border-[var(--border-subtle)] min-w-0">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <span className="text-xs font-mono text-slate-300">Lab Progress Telemetry</span>
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+          {/* Animated preview is kept on wider screens so mobile actions stay near the top. */}
+          <div className="hidden min-w-0 flex-col justify-center gap-3 border-l border-[#E9AD58]/15 bg-[#263B53]/55 p-5 lg:col-span-5 lg:flex xl:p-7">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F4F6F8]">Carrier transport preview</span>
+              <span className="rounded-full border border-[#27B7A5]/35 bg-[#27B7A5]/10 px-2.5 py-1 font-mono text-[10px] text-[#74D9CB]">NPN · ACTIVE</span>
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-[var(--bg-bench-panel)] border border-[var(--border-bench)] rounded-md p-3.5 min-w-0">
-                <div className="text-xs text-slate-400">Curriculum</div>
-                <div className="mt-1.5 text-2xl font-mono font-semibold tabular-nums text-[#42d7f5]">
-                  {pct}%
-                </div>
-                <div className="text-xs font-mono text-slate-400 mt-0.5">
-                  {completedCount}/{totalLessons} lessons
-                </div>
-              </div>
-              <div className="bg-[var(--bg-bench-panel)] border border-[var(--border-bench)] rounded-md p-3.5 min-w-0">
-                <div className="text-xs text-slate-400">Practicals</div>
-                <div className="mt-1.5 text-2xl font-mono font-semibold tabular-nums text-[#42d7f5]">
-                  {progress.completedExperiments.length}/{PRACTICAL_EXPERIMENTS.length}
-                </div>
-                <div className="text-xs font-mono text-slate-400 mt-0.5">lab logs saved</div>
-              </div>
+            <div className="min-w-0 overflow-hidden rounded-xl border border-[#8194A8]/20 shadow-2xl shadow-black/20">
+              <BjtCarrierCanvas
+                sim={previewSim}
+                isPlaying
+                showElectrons
+                showHoles
+                showConventionalCurrent
+                showProcessLabels
+              />
             </div>
-
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-mono text-slate-400">
-                <span>Assessment Best Avg</span>
-                <span className="text-slate-200">
-                  {bestQuizAvg !== null ? `${bestQuizAvg}%` : 'Not attempted'}
-                </span>
-              </div>
-              <div className="h-2 bg-slate-800 rounded-sm overflow-hidden">
-                <div
-                  className="h-full bg-[#42d7f5] transition-all duration-300"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </div>
+            <p className="text-xs leading-relaxed text-[#C2CFDC]">Follow emitter injection, base recombination, and collector capture in the Visual BJT Lab.</p>
           </div>
         </div>
       </section>
 
       {/* Quick Access to Practical Laboratory & Core Workspaces */}
-      <section className="space-y-4">
+      <section className="space-y-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="lab-section-title">Engineering Workspaces</h2>
-          <span className="text-xs font-mono text-[var(--text-muted)]">5 active instruments</span>
+          <h2 className="lab-section-title">Explore BJT LAB</h2>
+          <span className="text-xs font-mono text-[var(--text-muted)]">5 workspaces · Quiz &amp; assessment</span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-5 xl:gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
           {[
             {
               page: 'lab' as PageId,
@@ -140,7 +150,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNaviga
               title: 'Visual BJT Lab',
               desc: 'Live NPN/PNP electron and hole carrier flow with junction depletion widths.',
               icon: Cpu,
-              accent: 'text-[#42d7f5]',
+              accent: 'text-[#27B7A5]',
             },
             {
               page: 'regions' as PageId,
@@ -148,7 +158,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNaviga
               title: 'Operating Regions',
               desc: 'Interactive transitions across Cut-off, Active, Saturation, and Reverse Active.',
               icon: Sliders,
-              accent: 'text-emerald-600 dark:text-emerald-400',
+              accent: 'text-[#27B7A5]',
             },
             {
               page: 'graphs' as PageId,
@@ -156,7 +166,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNaviga
               title: 'Graph Analyzer',
               desc: 'Input and output curve families, Q-point tracking, and live DC load line.',
               icon: LineChart,
-              accent: 'text-[#5a92ff] dark:text-[#42d7f5]',
+              accent: 'text-[#27B7A5]',
             },
             {
               page: 'circuits' as PageId,
@@ -164,7 +174,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNaviga
               title: 'Circuit Bench',
               desc: 'Wire switches, CE amplifiers, LED drivers, and inspect multimeter nodes.',
               icon: CircuitBoard,
-              accent: 'text-amber-600 dark:text-amber-400',
+              accent: 'text-[#E9AD58]',
             },
             {
               page: 'practicals' as PageId,
@@ -172,7 +182,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNaviga
               title: 'ECE Practicals',
               desc: 'Structured lab manual, observation logging, plots, and viva preparation.',
               icon: FlaskConical,
-              accent: 'text-[#42d7f5]',
+              accent: 'text-[#27B7A5]',
+            },
+            {
+              page: 'quiz' as PageId,
+              code: 'ASSESS',
+              title: 'Quiz & Assessment',
+              desc: 'Check understanding with focused questions and saved best scores.',
+              icon: CheckCircle2,
+              accent: 'text-[#E9AD58]',
             },
           ].map((tool) => {
             const Icon = tool.icon;
@@ -180,20 +198,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNaviga
               <button
                 key={tool.page}
                 onClick={() => onNavigate(tool.page)}
-                className="text-left lab-card hover:border-[var(--border-strong)] p-6 sm:p-7 transition-colors group cursor-pointer flex flex-col justify-between gap-5"
+                className="group flex cursor-pointer flex-col justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#27B7A5]/60 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9AD58] xl:p-5"
               >
                 <div className="space-y-3 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-mono text-[var(--text-muted)]">{tool.code}</span>
                     <Icon className={`w-4 h-4 shrink-0 ${tool.accent}`} />
                   </div>
-                  <h3 className="lab-card-title group-hover:text-[#42d7f5] transition-colors">
+                  <h3 className="lab-card-title transition-colors group-hover:text-[#27B7A5]">
                     {tool.title}
                   </h3>
                   <p className="lab-desc leading-relaxed">{tool.desc}</p>
                 </div>
                 <div className="pt-4 mt-1 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs font-medium text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
-                  <span>Open bench</span>
+                  <span>{tool.page === 'quiz' ? 'Start a quiz' : 'Open workspace'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </div>
               </button>
@@ -202,188 +220,198 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ progress, onNaviga
         </div>
       </section>
 
-      {/* Main Grid: BJT Learning Roadmap + Recently Explored & Recommended Experiments */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* BJT Learning Roadmap (8 cols) */}
-        <section className="lg:col-span-8 lab-card min-w-0">
-          <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <BookOpen className="w-5 h-5 text-[#42d7f5] shrink-0" />
-              <h2 className="lab-section-title">BJT Learning Roadmap</h2>
-            </div>
-            <button
-              onClick={() => onNavigate('learn')}
-              className="text-xs font-medium text-[#5a92ff] dark:text-[#42d7f5] hover:underline cursor-pointer"
-            >
-              Open full curriculum →
-            </button>
+      {/* Progress summary */}
+      <section aria-labelledby="dashboard-progress-title" className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#805D27] dark:text-[#E9AD58]">Your learning journey</p>
+            <h2 id="dashboard-progress-title" className="lab-section-title">Progress at a glance</h2>
           </div>
+          <span className="text-sm text-[var(--text-secondary)]">Pick up where you left off, or choose a new challenge.</span>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <article className="rounded-xl border border-[#263B53] bg-[#101D2E] p-5 text-[#F4F6F8] sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-[#D5DFE8]">Curriculum progress</p>
+                <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[#74D9CB]">{pct}%</p>
+                <p className="mt-1 text-xs text-[#C2CFDC]">{completedCount} of {totalLessons} lessons completed</p>
+              </div>
+              <BookOpen className="h-5 w-5 text-[#27B7A5]" />
+            </div>
+            <div className="mt-5 h-2 overflow-hidden rounded-full bg-[#263B53]" role="progressbar" aria-label="Curriculum progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+              <div className="h-full rounded-full bg-[#27B7A5] transition-all duration-300" style={{ width: `${pct}%` }} />
+            </div>
+          </article>
 
-          <div className="divide-y divide-[var(--border-subtle)]">
-            {LEARNING_MODULES.map((mod) => {
-              const modDone = mod.lessons.filter((l) =>
-                progress.completedLessons.includes(l.id)
-              ).length;
-              const modPct = Math.round((modDone / mod.lessons.length) * 100);
+          <article className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-[var(--text-secondary)]">Practical experiments</p>
+                <p className="mt-2 font-mono text-3xl font-semibold tabular-nums text-[var(--text-primary)]">
+                  {progress.completedExperiments.length}<span className="text-lg text-[var(--text-muted)]"> / {PRACTICAL_EXPERIMENTS.length}</span>
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">Lab logs saved</p>
+              </div>
+              <FlaskConical className="h-5 w-5 text-[#805D27] dark:text-[#E9AD58]" />
+            </div>
+            <button onClick={() => onNavigate('practicals')} className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-[#267F76] transition hover:text-[#27B7A5] dark:text-[#74D9CB]">
+              View practicals <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </article>
+        </div>
+      </section>
 
-              return (
-                <div
-                  key={mod.id}
-                  className="p-6 sm:p-7 hover:bg-[var(--bg-surface-alt)]/40 transition-colors space-y-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                      <div className="w-9 h-9 rounded-md bg-[var(--bg-surface-alt)] border border-[var(--border-subtle)] flex items-center justify-center font-mono text-xs font-semibold text-[var(--text-primary)] shrink-0">
-                        0{mod.number}
-                      </div>
-                      <div className="min-w-0 space-y-1.5">
-                        <h3 className="lab-card-title">{mod.title}</h3>
-                        <p className="lab-desc leading-relaxed">{mod.subtitle}</p>
-                      </div>
+      {/* BJT Learning Roadmap */}
+      <section className="lab-card min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] px-5 py-5 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <BookOpen className="h-5 w-5 shrink-0 text-[#27B7A5]" />
+            <h2 className="lab-section-title">BJT Learning Roadmap</h2>
+          </div>
+          <button onClick={() => onNavigate('learn')} className="cursor-pointer text-xs font-medium text-[#267F76] hover:underline dark:text-[#74D9CB]">
+            Open full curriculum →
+          </button>
+        </div>
+
+        <div className="divide-y divide-[var(--border-subtle)]">
+          {LEARNING_MODULES.map((mod) => {
+            const modDone = mod.lessons.filter((l) => progress.completedLessons.includes(l.id)).length;
+            const modPct = Math.round((modDone / mod.lessons.length) * 100);
+
+            return (
+              <div key={mod.id} className="space-y-5 p-5 transition-colors hover:bg-[var(--bg-surface-alt)]/40 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] font-mono text-xs font-semibold text-[var(--text-primary)]">
+                      0{mod.number}
                     </div>
-
-                    <div className="flex items-center gap-4 shrink-0">
-                      <div className="text-right">
-                        <div className="text-sm font-mono font-semibold text-[var(--text-primary)]">
-                          {modDone}/{mod.lessons.length}
-                        </div>
-                        <div className="text-xs font-mono text-[var(--text-muted)]">
-                          {modPct}% done
-                        </div>
-                      </div>
-                      <button
-                        onClick={() =>
-                          onNavigate('learn', {
-                            moduleId: mod.id,
-                            lessonId: mod.lessons[0].id,
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[#42d7f5] text-xs font-medium text-[var(--text-primary)] cursor-pointer"
-                      >
-                        Study
-                      </button>
+                    <div className="min-w-0 space-y-1.5">
+                      <h3 className="lab-card-title">{mod.title}</h3>
+                      <p className="lab-desc leading-relaxed">{mod.subtitle}</p>
                     </div>
                   </div>
 
-                  {/* Lesson Pills */}
-                  <div className="sm:pl-12 flex flex-wrap gap-2">
-                    {mod.lessons.map((lesson) => {
-                      const done = progress.completedLessons.includes(lesson.id);
-                      return (
-                        <button
-                          key={lesson.id}
-                          onClick={() =>
-                            onNavigate('learn', {
-                              moduleId: mod.id,
-                              lessonId: lesson.id,
-                            })
-                          }
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors cursor-pointer text-left whitespace-normal ${
-                            done
-                              ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-700 dark:text-emerald-400'
-                              : 'bg-[var(--bg-surface-alt)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {done && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
-                          <span>{lesson.title}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="flex shrink-0 items-center gap-4">
+                    <div className="text-right">
+                      <div className="font-mono text-sm font-semibold text-[var(--text-primary)]">{modDone}/{mod.lessons.length}</div>
+                      <div className="font-mono text-xs text-[var(--text-muted)]">{modPct}% done</div>
+                    </div>
+                    <button
+                      onClick={() => onNavigate('learn', { moduleId: mod.id, lessonId: mod.lessons[0].id })}
+                      className="cursor-pointer rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[#27B7A5]"
+                    >
+                      Study
+                    </button>
                   </div>
                 </div>
-              );
-            })}
+
+                <div className="flex flex-wrap gap-2 sm:pl-12">
+                  {mod.lessons.map((lesson) => {
+                    const done = progress.completedLessons.includes(lesson.id);
+                    return (
+                      <button
+                        key={lesson.id}
+                        onClick={() => onNavigate('learn', { moduleId: mod.id, lessonId: lesson.id })}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-normal rounded-md border px-2.5 py-1 text-left text-xs transition-colors ${
+                          done
+                            ? 'border-[#27B7A5]/35 bg-[#27B7A5]/10 text-[#267F76] dark:text-[#74D9CB]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {done && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
+                        <span>{lesson.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Recommended experiments */}
+      <section aria-labelledby="dashboard-experiments-title" className="lab-card">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <FlaskConical className="h-5 w-5 shrink-0 text-[#805D27] dark:text-[#E9AD58]" />
+            <h2 id="dashboard-experiments-title" className="lab-section-title">Recommended Experiments</h2>
+          </div>
+          <button onClick={() => onNavigate('practicals')} className="shrink-0 cursor-pointer text-xs font-medium text-[#267F76] hover:underline dark:text-[#74D9CB]">
+            All labs
+          </button>
+        </div>
+        <div className="divide-y divide-[var(--border-subtle)]">
+          {PRACTICAL_EXPERIMENTS.map((exp) => {
+            const isDone = progress.completedExperiments.includes(exp.id);
+            return (
+              <button
+                key={exp.id}
+                onClick={() => onNavigate('practicals', { expId: exp.id })}
+                className="flex w-full cursor-pointer items-start justify-between gap-4 p-5 text-left transition-colors hover:bg-[var(--bg-surface-alt)]/50 sm:px-6"
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-[#267F76] dark:text-[#74D9CB]">{exp.number}</span>
+                    {isDone && <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400">Logged</span>}
+                  </div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">{exp.title}</div>
+                  <p className="lab-desc leading-relaxed">{exp.objective}</p>
+                </div>
+                <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-8">
+        {/* Quiz and assessment */}
+        <section aria-labelledby="dashboard-quiz-title" className="lab-card xl:col-span-4">
+          <div className="space-y-5 p-5 sm:p-6">
+            <div className="flex items-center gap-3">
+              <div className="rounded-lg bg-[#E9AD58]/15 p-2 text-[#805D27] dark:text-[#E9AD58]"><CheckCircle2 className="h-5 w-5" /></div>
+              <div>
+                <h2 id="dashboard-quiz-title" className="lab-card-title">Quiz &amp; assessment</h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">Review what you have learned.</p>
+              </div>
+            </div>
+            <div className="flex items-end justify-between gap-3">
+              <span className="text-sm text-[var(--text-secondary)]">Best score average</span>
+              <span className="font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)]">{bestQuizAvg !== null ? `${bestQuizAvg}%` : 'Not attempted'}</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-surface-alt)]" role="progressbar" aria-label="Best quiz score average" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bestQuizAvg ?? 0}>
+              <div className="h-full rounded-full bg-[#E9AD58] transition-all duration-300" style={{ width: `${bestQuizAvg ?? 0}%` }} />
+            </div>
+            <button onClick={() => onNavigate('quiz')} className="inline-flex items-center gap-2 rounded-lg bg-[#263B53] px-4 py-2.5 text-sm font-semibold text-[#F4F6F8] transition hover:bg-[#344D68] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E9AD58]">
+              Start a quiz <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </section>
 
-        {/* Right Column: Recommended Experiments & Recently Explored */}
-        <div className="lg:col-span-4 space-y-8 min-w-0">
-          {/* Recommended Experiments */}
-          <section className="lab-card">
-            <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <FlaskConical className="w-4 h-4 text-[#5a92ff] dark:text-[#42d7f5] shrink-0" />
-                <h2 className="lab-card-title">Recommended Experiments</h2>
-              </div>
+        {/* Recently explored concepts */}
+        <section aria-labelledby="dashboard-recent-title" className="lab-card min-w-0 xl:col-span-8">
+          <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-5 py-5 sm:px-6">
+            <Gauge className="h-5 w-5 shrink-0 text-[#263B53] dark:text-[#C2CFDC]" />
+            <h2 id="dashboard-recent-title" className="lab-section-title">Recently Explored</h2>
+          </div>
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {progress.recentConcepts.map((item) => (
               <button
-                onClick={() => onNavigate('practicals')}
-                className="text-xs font-medium text-[#42d7f5] hover:underline cursor-pointer shrink-0"
+                key={item.id}
+                onClick={() => onNavigate(item.page, { moduleId: item.moduleId, lessonId: item.lessonId })}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-[var(--bg-surface-alt)]/50 sm:px-6"
               >
-                All labs
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-[var(--text-primary)]">{item.title}</div>
+                  <div className="font-mono text-xs capitalize text-[var(--text-muted)]">{item.page}</div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
               </button>
-            </div>
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {PRACTICAL_EXPERIMENTS.map((exp) => {
-                const isDone = progress.completedExperiments.includes(exp.id);
-                return (
-                  <button
-                    key={exp.id}
-                    onClick={() => onNavigate('practicals', { expId: exp.id })}
-                    className="w-full text-left p-5 hover:bg-[var(--bg-surface-alt)]/50 transition-colors flex items-start justify-between gap-4 cursor-pointer"
-                  >
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-[#42d7f5] font-semibold">
-                          {exp.number}
-                        </span>
-                        {isDone && (
-                          <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400">
-                            Logged
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-sm font-semibold text-[var(--text-primary)]">
-                        {exp.title}
-                      </div>
-                      <p className="lab-desc leading-relaxed">{exp.objective}</p>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-[var(--text-muted)] shrink-0 mt-1" />
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Recently Explored Concepts */}
-          <section className="lab-card">
-            <div className="px-6 py-5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <Gauge className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
-                <h2 className="lab-card-title">Recently Explored</h2>
-              </div>
-              <button
-                onClick={() => onNavigate('quiz')}
-                className="text-xs font-medium text-[var(--text-muted)] hover:text-[#42d7f5] cursor-pointer shrink-0"
-              >
-                Take quiz →
-              </button>
-            </div>
-            <div className="divide-y divide-[var(--border-subtle)]">
-              {progress.recentConcepts.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() =>
-                    onNavigate(item.page, {
-                      moduleId: item.moduleId,
-                      lessonId: item.lessonId,
-                    })
-                  }
-                  className="w-full text-left px-6 py-4 hover:bg-[var(--bg-surface-alt)]/50 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium text-[var(--text-primary)]">
-                      {item.title}
-                    </div>
-                    <div className="text-xs font-mono text-[var(--text-muted)] capitalize">
-                      {item.page}
-                    </div>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                </button>
-              ))}
-            </div>
-          </section>
-        </div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

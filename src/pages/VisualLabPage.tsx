@@ -5,7 +5,7 @@ import {
   simulateBjt,
 } from '../simulation/bjtModel';
 import { BjtParameters, OperatingRegion, TransistorType } from '../types/bjt';
-import { BjtCarrierCanvas } from '../components/lab/BjtCarrierCanvas';
+import { BjtCarrierCanvas, CarrierAnimationSpeed } from '../components/lab/BjtCarrierCanvas';
 import {
   MeterReadout,
   PageHeader,
@@ -32,6 +32,7 @@ export const VisualLabPage: React.FC = () => {
   const [showHoles, setShowHoles] = useState(true);
   const [showConventional, setShowConventional] = useState(true);
   const [showProcessLabels, setShowProcessLabels] = useState(true);
+  const [animationSpeed, setAnimationSpeed] = useState<CarrierAnimationSpeed>('normal');
   const [animationKey, setAnimationKey] = useState(0);
 
   const sim = useMemo(() => simulateBjt(params), [params]);
@@ -80,6 +81,7 @@ export const VisualLabPage: React.FC = () => {
     setShowHoles(true);
     setShowConventional(true);
     setShowProcessLabels(true);
+    setAnimationSpeed('normal');
   };
 
   return (
@@ -91,6 +93,23 @@ export const VisualLabPage: React.FC = () => {
         status={<RegionBadge region={sim.region} />}
         right={
           <div className="flex flex-wrap items-center gap-2">
+            <div className="flex rounded-md border border-[var(--border-subtle)] overflow-hidden text-xs font-mono" role="group" aria-label="Animation speed">
+              {(['slow', 'normal', 'fast'] as CarrierAnimationSpeed[]).map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  onClick={() => setAnimationSpeed(speed)}
+                  aria-pressed={animationSpeed === speed}
+                  className={`px-2.5 py-2 font-semibold capitalize cursor-pointer transition-colors ${
+                    animationSpeed === speed
+                      ? 'bg-[#263B53] text-[#F4F6F8]'
+                      : 'bg-[var(--bg-surface-alt)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {speed}
+                </button>
+              ))}
+            </div>
             <div className="flex rounded-md border border-[var(--border-subtle)] overflow-hidden text-xs font-mono">
               {(['NPN', 'PNP'] as TransistorType[]).map((t) => (
                 <button
@@ -147,6 +166,7 @@ export const VisualLabPage: React.FC = () => {
             showHoles={showHoles}
             showConventionalCurrent={showConventional}
             showProcessLabels={showProcessLabels}
+            speed={animationSpeed}
           />
 
           {/* Live Readout Bank */}

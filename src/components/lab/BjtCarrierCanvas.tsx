@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BjtSimulationResult } from '../../types/bjt';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+
+export type CarrierAnimationSpeed = 'slow' | 'normal' | 'fast';
 
 interface BjtCarrierCanvasProps {
   sim: BjtSimulationResult;
@@ -8,7 +11,46 @@ interface BjtCarrierCanvasProps {
   showHoles: boolean;
   showConventionalCurrent: boolean;
   showProcessLabels: boolean;
+  speed?: CarrierAnimationSpeed;
 }
+
+interface ExplanationStage {
+  label: string;
+  explanation: string;
+  note: string;
+}
+
+const STORY_STAGE_DURATION_MS = 7500;
+const STORY_FADE_DURATION_MS = 220;
+const QUALITATIVE_DEPLETION_NOTE =
+  'Depletion shapes are qualitative, not measured: EB extends mainly into the lightly doped base; CB mainly into the lighter-doped collector.';
+
+const NPN_FORWARD_ACTIVE_STAGES: ExplanationStage[] = [
+  {
+    label: 'Electron Injection',
+    explanation:
+      'The forward-biased emitter-base junction injects electrons from the N+ emitter into the thin P-type base.',
+    note: 'The moving markers illustrate injection; they are not a physical carrier count.',
+  },
+  {
+    label: 'Recombination',
+    explanation:
+      'Only a small fraction of injected electrons recombines in the base. This one representative electron meets a hole; the pair fades to illustrate the event that contributes to base current.',
+    note: 'The highlighted pair is illustrative; this animation does not calculate a recombination percentage.',
+  },
+  {
+    label: 'Electron Transport',
+    explanation:
+      'Most displayed electrons cross the thin base without recombining and continue toward the collector.',
+    note: 'The surviving markers continue through the base; their number and spacing are not to scale.',
+  },
+  {
+    label: 'Electron Collection',
+    explanation:
+      'At the reverse-biased collector-base junction, the electric field points from the N-type collector toward the P-type base. Electron drift is opposite, sweeping survivors into and through the collector terminal to contribute to collector current.',
+    note: 'Electric field points C → B; electron drift is B → C. Conventional current is opposite to electron drift.',
+  },
+];
 
 export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
   sim,
@@ -17,10 +59,22 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
   showHoles,
   showConventionalCurrent,
   showProcessLabels,
+  speed = 'normal',
 }) => {
   const [phase, setPhase] = useState(0);
+  const [storyProgress, setStoryProgress] = useState(0);
+  const [storyStageIndex, setStoryStageIndex] = useState(0);
+  const [storyVisible, setStoryVisible] = useState(true);
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef<number>(0);
+  const storyAutoTimerRef = useRef<number | null>(null);
+  const storyTransitionTimerRef = useRef<number | null>(null);
+
+  const isNpn = sim.type === 'NPN';
+  const isReverse = sim.region === 'reverse-active';
+  const isCutoff = sim.region === 'cutoff';
+  const forwardActiveNpn =
+    isNpn && sim.region === 'active' && sim.ebBias === 'Forward' && sim.cbBias === 'Reverse';
 
   useEffect(() => {
     if (!isPlaying) {
@@ -28,16 +82,21 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
       return;
     }
 
-    const speed =
+    const baseSpeed =
       sim.region === 'cutoff'
         ? 0.08
         : 0.25 + Math.min(0.85, Math.max(sim.electronIntensity, sim.holeIntensity) * 0.9);
+    const speedMultiplier = speed === 'slow' ? 0.65 : speed === 'fast' ? 1.6 : 1;
 
     const tick = (now: number) => {
       if (!lastTimeRef.current) lastTimeRef.current = now;
       const dt = Math.min(0.05, (now - lastTimeRef.current) / 1000);
       lastTimeRef.current = now;
-      setPhase((p) => (p + dt * speed) % 1);
+      if (forwardActiveNpn) {
+        setStoryProgress((p) => Math.min(1, p + (dt * 1000) / STORY_STAGE_DURATION_MS));
+      } else {
+        setPhase((p) => (p + dt * baseSpeed * speedMultiplier) % 1);
+      }
       rafRef.current = requestAnimationFrame(tick);
     };
 
@@ -47,15 +106,16 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [isPlaying, sim.region, sim.electronIntensity, sim.holeIntensity]);
+  }, [isPlaying, sim.region, sim.electronIntensity, sim.holeIntensity, speed, forwardActiveNpn]);
 
-  const isNpn = sim.type === 'NPN';
-  const isReverse = sim.region === 'reverse-active';
-  const isCutoff = sim.region === 'cutoff';
-
-  // Depletion zone visual widths (px)
+  // Qualitative depletion widths (px): relative size comes from the existing bias model.
   const ebWidth = Math.round(10 + sim.ebDepletionRatio * 28);
   const cbWidth = Math.round(10 + sim.cbDepletionRatio * 36);
+  // Depletion extends mostly into the more lightly doped side; these are illustrative shares, not doping data.
+  const ebIntoEmitter = Math.max(1, Math.round(ebWidth * 0.2));
+  const ebIntoBase = ebWidth - ebIntoEmitter;
+  const cbIntoBase = Math.max(1, Math.round(cbWidth * 0.25));
+  const cbIntoCollector = cbWidth - cbIntoBase;
 
   // Generous geometry inside viewBox 0 0 820 410
   // Emitter: 120..280 (w=160), Base: 280..420 (w=140), Collector: 420..700 (w=280)
@@ -80,46 +140,104 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
   const shortBias = (b: string) =>
     b === 'Zero / Sub-threshold' ? 'SUB-TH' : b.toUpperCase();
 
-  const forwardActiveNpn =
-    isNpn && sim.region === 'active' && sim.ebBias === 'Forward' && sim.cbBias === 'Reverse';
-  const storyElectronX = 144 + phase * 532;
-  const recombinationActive = forwardActiveNpn && sim.recombinationRatio > 0;
-  const storyStage = !isNpn
-    ? 'PNP carrier transport'
+  const recombinationActive = forwardActiveNpn && sim.ibMa > 0;
+  const movementFactor = speed === 'slow' ? 1.08 : speed === 'fast' ? 2 : 1.34;
+  const carrierProgress = Math.min(1, storyProgress * movementFactor);
+  const contextualStory: ExplanationStage = !isNpn
+    ? {
+        label: 'PNP carrier transport',
+        explanation:
+          'In PNP mode, holes are the injected majority carriers. The NPN explanation sequence is shown only in NPN forward-active operation.',
+        note: 'PNP carrier graphics and junction biases remain controlled by the selected device type.',
+      }
     : isCutoff
-      ? 'Injection blocked'
-      : !forwardActiveNpn
-        ? 'Junction-bias transition'
-        : storyElectronX < baseX
-          ? 'Electron injection'
-          : storyElectronX < 338
-            ? 'Base transport'
-            : storyElectronX <= 362
-              ? 'Recombination in base'
-              : storyElectronX < collectorX
-                ? 'Base transport'
-                : 'Electron collection';
-  const storyExplanation = !isNpn
-    ? 'In PNP mode, holes are the injected majority carriers. The NPN recombination sequence is shown when NPN forward-active bias is selected.'
-    : isCutoff
-      ? 'With no forward BE injection, the model shows no substantial electron stream entering the base.'
-      : !forwardActiveNpn
-        ? 'The displayed EB and CB bias labels determine the carrier process. The forward-active collection sequence is shown only when EB is forward-biased and CB is reverse-biased.'
-        : !showElectrons || !showHoles
-          ? 'Electron or hole markers are hidden by the layer controls. Turn both layers on to see the pair approach and disappear.'
-          : sim.recombinationRatio <= 0
-            ? 'The current model state has no base-current recombination to illustrate; no electron-hole pair is removed.'
-            : storyElectronX < baseX
-              ? 'Electrons move from the N-type emitter toward the P-type base. One representative packet out of at least twelve is selected for the recombination event; the display is qualitative, not to scale.'
-              : storyElectronX < 338
-                ? 'Injected electrons enter the thin P-type base. Holes are present in the base; most electrons cross it without recombining.'
-                : storyElectronX <= 362
-                  ? 'One electron meets a base hole. Both fade together and a brief flash marks recombination, which contributes to base current.'
-                  : storyElectronX < collectorX
-                    ? 'The recombined pair has disappeared inside the base. The other electrons continue across the thin base toward the collector.'
-                    : 'The reverse-biased collector-base depletion field sweeps surviving electrons into the collector. Electron motion is toward C; conventional current is opposite.';
-  const recombinationStrength = Math.min(1, sim.recombinationRatio / 0.4);
+      ? {
+          label: 'Injection blocked',
+          explanation: 'Without forward emitter-base bias, the model shows no substantial carrier stream entering the base.',
+          note: 'The cutoff overlay and live electrical readouts continue to reflect the selected bias values.',
+        }
+      : {
+          label: 'Junction-bias transition',
+          explanation:
+            'The forward-active sequence requires a forward-biased emitter-base junction and a reverse-biased collector-base junction.',
+          note: 'The junction badges show the current bias state; depletion shapes remain qualitative.',
+        };
+  const activeStory =
+    storyStageIndex === 1 && sim.ibMa <= 0
+      ? {
+          ...NPN_FORWARD_ACTIVE_STAGES[storyStageIndex],
+          explanation: 'This bias produces no base current in the model, so no representative recombination marker is shown.',
+        }
+      : NPN_FORWARD_ACTIVE_STAGES[storyStageIndex];
+  const story = forwardActiveNpn ? activeStory : contextualStory;
+  const layerVisibilityNote =
+    !showElectrons || !showHoles
+      ? 'Carrier visibility toggles affect the markers, not the explanation timing.'
+      : '';
+  const storySupportingNote = [story.note, QUALITATIVE_DEPLETION_NOTE, layerVisibilityNote]
+    .filter(Boolean)
+    .join(' ');
 
+  useEffect(() => {
+    if (!forwardActiveNpn) {
+      if (storyAutoTimerRef.current !== null) {
+        window.clearTimeout(storyAutoTimerRef.current);
+        storyAutoTimerRef.current = null;
+      }
+      if (storyTransitionTimerRef.current !== null) {
+        window.clearTimeout(storyTransitionTimerRef.current);
+        storyTransitionTimerRef.current = null;
+      }
+      setStoryStageIndex(0);
+      setStoryProgress(0);
+      setStoryVisible(true);
+      return;
+    }
+    if (!isPlaying) return;
+
+    storyAutoTimerRef.current = window.setTimeout(() => {
+      storyAutoTimerRef.current = null;
+      setStoryVisible(false);
+      storyTransitionTimerRef.current = window.setTimeout(() => {
+        setStoryStageIndex((index) => (index + 1) % NPN_FORWARD_ACTIVE_STAGES.length);
+        setStoryProgress(0);
+        setStoryVisible(true);
+        storyTransitionTimerRef.current = null;
+      }, STORY_FADE_DURATION_MS);
+    }, STORY_STAGE_DURATION_MS);
+
+    return () => {
+      if (storyAutoTimerRef.current !== null) {
+        window.clearTimeout(storyAutoTimerRef.current);
+        storyAutoTimerRef.current = null;
+      }
+      if (storyTransitionTimerRef.current !== null) {
+        window.clearTimeout(storyTransitionTimerRef.current);
+        storyTransitionTimerRef.current = null;
+        setStoryVisible(true);
+      }
+    };
+  }, [forwardActiveNpn, isPlaying, storyStageIndex]);
+
+  const navigateStoryStage = (direction: -1 | 1) => {
+    if (!forwardActiveNpn) return;
+    if (storyAutoTimerRef.current !== null) {
+      window.clearTimeout(storyAutoTimerRef.current);
+      storyAutoTimerRef.current = null;
+    }
+    if (storyTransitionTimerRef.current !== null) {
+      window.clearTimeout(storyTransitionTimerRef.current);
+    }
+    setStoryVisible(false);
+    storyTransitionTimerRef.current = window.setTimeout(() => {
+      setStoryStageIndex(
+        (index) => (index + direction + NPN_FORWARD_ACTIVE_STAGES.length) % NPN_FORWARD_ACTIVE_STAGES.length
+      );
+      setStoryProgress(0);
+      setStoryVisible(true);
+      storyTransitionTimerRef.current = null;
+    }, STORY_FADE_DURATION_MS);
+  };
   return (
     <div className="bg-[var(--bg-bench)] text-slate-100 border border-[var(--border-bench)] rounded-md overflow-hidden">
       {/* Top Instrument Status Strip */}
@@ -159,12 +277,16 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
             </strong>
           </span>
         </div>
-        <div className="flex items-center gap-4 text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-300">
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block" /> Electrons (−)
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block" />
+            {isNpn ? 'Electrons: E → C' : 'Electrons (−)'}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#42d7f5] inline-block" /> Holes (+)
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-amber-300">
+            <span className="inline-block w-5 border-t-2 border-dashed border-amber-400" /> Conventional current: C → E
           </span>
         </div>
       </div>
@@ -181,7 +303,7 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
               refY="3"
               orient="auto"
             >
-              <path d="M0,0 L0,6 L6,3 z" fill="#42d7f5" />
+              <path d="M0,0 L0,6 L6,3 z" fill="#fbbf24" />
             </marker>
             <marker
               id="arrow-conv-green"
@@ -191,7 +313,17 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
               refY="3"
               orient="auto"
             >
-              <path d="M0,0 L0,6 L6,3 z" fill="#10b981" />
+              <path d="M0,0 L0,6 L6,3 z" fill="#fbbf24" />
+            </marker>
+            <marker
+              id="arrow-electron-flow"
+              markerWidth="8"
+              markerHeight="8"
+              refX="6"
+              refY="3"
+              orient="auto"
+            >
+              <path d="M0,0 L0,6 L6,3 z" fill="#38bdf8" />
             </marker>
             <pattern
               id="depletion-hatch"
@@ -327,9 +459,9 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
 
           {/* Dynamic Depletion Regions */}
           <rect
-            x={baseX - ebWidth / 2}
+            x={baseX - ebIntoEmitter}
             y={bodyY + 1}
-            width={ebWidth}
+            width={ebIntoEmitter + ebIntoBase}
             height={bodyH - 2}
             fill="url(#depletion-hatch)"
             stroke={sim.ebBias === 'Forward' ? '#10b981' : '#f59e0b'}
@@ -337,9 +469,9 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
             strokeWidth="1.5"
           />
           <rect
-            x={collectorX - cbWidth / 2}
+            x={collectorX - cbIntoBase}
             y={bodyY + 1}
-            width={cbWidth}
+            width={cbIntoBase + cbIntoCollector}
             height={bodyH - 2}
             fill="url(#depletion-hatch)"
             stroke={sim.cbBias === 'Forward' ? '#f59e0b' : '#42d7f5'}
@@ -368,7 +500,7 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
             fontFamily="IBM Plex Mono"
             fontWeight="bold"
           >
-            {isNpn ? 'N++ EMITTER' : 'P++ EMITTER'}
+            {isNpn ? 'N+ EMITTER' : 'P+ EMITTER'}
           </text>
           <text
             x={emitterX + emitterW / 2}
@@ -422,26 +554,58 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
             fontSize="9.5"
             fontFamily="IBM Plex Mono"
           >
-            Wide thermal area
+            {isNpn ? 'Lighter doped than emitter' : 'Wide thermal area'}
           </text>
 
-          {/* NPN forward-active carrier story; one representative electron recombines inside the P base. */}
+          {/* Forward-active NPN carriers move through one region at a time with the explanation stage. */}
           {showMainCarriers &&
             Array.from({ length: mainCount }).map((_, idx) => {
               const t = (phase + idx / mainCount) % 1;
               const laneY = 158 + (idx % 4) * 26;
-              const xPos = isReverse ? 672 - t * 524 : 144 + t * 532;
-              const isRecombiningPacket = recombinationActive && idx === 0;
-              if (isRecombiningPacket && xPos >= 362 && xPos < 672) return null;
+              let xPos = isReverse ? 672 - t * 524 : 144 + t * 532;
+              let particleOpacity = 0.95;
+              let flashOpacity = 0;
+              let pairFlashing = false;
 
-              const yJitter = idx === 0 && isNpn ? 0 : Math.sin(t * Math.PI * 2 + idx) * 3.5;
-              const pairFlashing = isRecombiningPacket && xPos >= 350 && xPos < 362;
-              const fade = isRecombiningPacket && xPos >= 338 && xPos < 350
-                ? Math.max(0, 1 - (xPos - 338) / 12)
-                : 0.95;
-              const flashOpacity = isRecombiningPacket
-                ? Math.max(0, 1 - Math.abs(xPos - 350) / 14) * (0.55 + recombinationStrength * 0.45)
-                : 0;
+              if (forwardActiveNpn) {
+                const offset = idx * 4;
+                if (storyStageIndex === 0) {
+                  const startX = 145 + offset;
+                  const endX = 280 + offset;
+                  xPos = startX + (endX - startX) * carrierProgress;
+                  particleOpacity = Math.min(1, carrierProgress * 10);
+                } else if (storyStageIndex === 1) {
+                  if (idx === 0) {
+                    xPos = 280 + 70 * carrierProgress;
+                    flashOpacity = Math.max(0, 1 - Math.abs(carrierProgress - 0.88) / 0.14);
+                    pairFlashing = carrierProgress >= 0.88 && carrierProgress < 0.96;
+                    particleOpacity = carrierProgress < 0.72
+                      ? 1
+                      : Math.max(0, (0.98 - carrierProgress) / 0.26);
+                    if (carrierProgress >= 0.98) return null;
+                  } else {
+                    xPos = 280 + offset + 50 * carrierProgress;
+                  }
+                } else if (storyStageIndex === 2) {
+                  if (idx === 0) return null;
+                  const startX = 330 + offset;
+                  const endX = 412 + offset * 0.1;
+                  xPos = startX + (endX - startX) * carrierProgress;
+                } else {
+                  if (idx === 0) return null;
+                  const startX = 412 + offset * 0.1;
+                  const endX = 770 - (idx % 4) * 7;
+                  xPos = startX + (endX - startX) * carrierProgress;
+                }
+              } else {
+                xPos = isReverse ? 672 - t * 524 : 144 + t * 532;
+              }
+
+              const yJitter = forwardActiveNpn
+                ? 0
+                : idx === 0 && isNpn
+                  ? 0
+                  : Math.sin(t * Math.PI * 2 + idx) * 3.5;
 
               return (
                 <g key={`main-${idx}`} transform={`translate(${xPos}, ${laneY + yJitter})`}>
@@ -451,7 +615,7 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
                       <circle
                         r="6.5"
                         fill={mainCarrierIsElectron ? '#38bdf8' : '#42d7f5'}
-                        fillOpacity={isReverse && t > 0.65 ? 0.45 : fade}
+                        fillOpacity={forwardActiveNpn ? particleOpacity : isReverse && t > 0.65 ? 0.45 : particleOpacity}
                       />
                       <text x="0" y="3.5" textAnchor="middle" fill={mainCarrierIsElectron ? '#082f49' : '#ffffff'} fontSize="10" fontWeight="bold">
                         {mainCarrierIsElectron ? '−' : '+'}
@@ -470,11 +634,13 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
             { x: 330, y: 236, pairing: false },
           ].map((hole) => {
             const pairing = hole.pairing && recombinationActive;
-            const opacity = pairing && storyElectronX >= 338 && storyElectronX < 350
-              ? Math.max(0, 1 - (storyElectronX - 338) / 12)
-              : pairing && storyElectronX >= 350 && storyElectronX < 672
-                ? 0
-                : 1;
+            const opacity = !pairing || storyStageIndex === 0
+              ? 1
+              : storyStageIndex === 1
+                ? carrierProgress < 0.72
+                  ? 1
+                  : Math.max(0, (0.98 - carrierProgress) / 0.26)
+                : 0;
             return (
               <g key={`base-hole-${hole.x}-${hole.y}`} transform={`translate(${hole.x}, ${hole.y})`} opacity={opacity}>
                 <circle r="6" fill="#42d7f5" fillOpacity="0.95" />
@@ -482,6 +648,24 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
               </g>
             );
           })}
+
+          {/* Explicit direction cue for NPN electron drift through the device. */}
+          {forwardActiveNpn && showElectrons && (
+            <g aria-label="NPN electron drift from emitter to collector">
+              <line
+                x1="150"
+                y1="258"
+                x2="680"
+                y2="258"
+                stroke="#38bdf8"
+                strokeWidth="2"
+                markerEnd="url(#arrow-electron-flow)"
+              />
+              <text x="415" y="253" textAnchor="middle" fill="#7dd3fc" fontSize="9" fontFamily="IBM Plex Mono" fontWeight="bold">
+                ELECTRON DRIFT · E → C
+              </text>
+            </g>
+          )}
 
           {/* Keep the existing PNP minority-carrier visualization. */}
           {!isNpn && showMinorityLeadCarriers &&
@@ -505,7 +689,7 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
               <text x="355" y="147" fill="#fcd34d">RECOMBINATION</text>
               <rect x="446" y="136" width="98" height="16" rx="4" fill="#0b1929" stroke="#42d3a0" />
               <text x="495" y="147" fill="#6ee7b7">ELECTRON COLLECTION</text>
-              <text x="550" y="270" fill="#6ee7b7" fontSize="9">CB FIELD COLLECTS e− → C</text>
+              <text x="500" y="270" fill="#6ee7b7" fontSize="9">CB E-FIELD C → B; e− DRIFT B → C</text>
             </g>
           )}
           {/* Saturation highlight without blocking carriers */}
@@ -571,12 +755,13 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
                 y1={142}
                 x2={isNpn ? 62 : 105}
                 y2={142}
-                stroke="#42d7f5"
-                strokeWidth="2.2"
+                stroke="#fbbf24"
+                strokeWidth="2.4"
+                strokeDasharray="5 3"
                 markerEnd="url(#arrow-conv-orange)"
               />
-              <text x="84" y="132" textAnchor="middle" fill="#42d7f5" fontSize="9.5" fontFamily="IBM Plex Mono">
-                IE conv
+              <text x="84" y="132" textAnchor="middle" fill="#fcd34d" fontSize="9.5" fontFamily="IBM Plex Mono">
+                IE conventional
               </text>
 
               {/* Collector arrow */}
@@ -585,12 +770,13 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
                 y1={142}
                 x2={isNpn ? 715 : 758}
                 y2={142}
-                stroke="#10b981"
-                strokeWidth="2.2"
+                stroke="#fbbf24"
+                strokeWidth="2.4"
+                strokeDasharray="5 3"
                 markerEnd="url(#arrow-conv-green)"
               />
-              <text x="736" y="132" textAnchor="middle" fill="#10b981" fontSize="9.5" fontFamily="IBM Plex Mono">
-                IC conv
+              <text x="736" y="132" textAnchor="middle" fill="#fcd34d" fontSize="9.5" fontFamily="IBM Plex Mono">
+                IC conventional
               </text>
 
               {/* Base arrow */}
@@ -599,12 +785,13 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
                 y1={isNpn ? 344 : 298}
                 x2={328}
                 y2={isNpn ? 298 : 344}
-                stroke="#42d7f5"
-                strokeWidth="2"
+                stroke="#fbbf24"
+                strokeWidth="2.4"
+                strokeDasharray="5 3"
                 markerEnd="url(#arrow-conv-orange)"
               />
-              <text x="318" y="324" textAnchor="end" fill="#42d7f5" fontSize="9.5" fontFamily="IBM Plex Mono">
-                IB conv
+              <text x="318" y="324" textAnchor="end" fill="#fcd34d" fontSize="9.5" fontFamily="IBM Plex Mono">
+                IB conventional
               </text>
             </g>
           )}
@@ -635,15 +822,65 @@ export const BjtCarrierCanvas: React.FC<BjtCarrierCanvasProps> = ({
           </g>
         </svg>
       </div>
-      <div className="grid gap-2 border-t border-slate-800 px-4 py-3 sm:grid-cols-[auto_1fr] sm:items-start">
-        <span className="w-fit rounded-md border border-[#42d7f5]/35 bg-[#42d7f5]/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-[#7dd3fc]">
-          {storyStage}
-        </span>
-        <div className="space-y-1">
-          <p className="text-xs leading-relaxed text-slate-200">{storyExplanation}</p>
-          <p className="text-[10px] leading-relaxed text-slate-400">
-            NPN electron drift is opposite to conventional current. Carrier count and spacing are illustrative, not to scale; electrical values come from the existing model.
-          </p>
+      <div className="grid gap-3 border-t border-slate-800 px-4 py-3">
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+          className={`grid min-h-[104px] gap-2 transition-opacity duration-200 motion-reduce:transition-none sm:min-h-[72px] sm:grid-cols-[auto_1fr] sm:items-start ${
+            storyVisible ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <span className="w-fit rounded-md border border-[#42d7f5]/35 bg-[#42d7f5]/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-[#7dd3fc]">
+            {story.label}
+          </span>
+          <div className="space-y-1">
+            <p className="text-sm leading-relaxed text-slate-100">{story.explanation}</p>
+            <p className="text-[11px] leading-relaxed text-slate-400">{storySupportingNote}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-slate-800/70 pt-2">
+          <button
+            type="button"
+            onClick={() => navigateStoryStage(-1)}
+            disabled={!forwardActiveNpn}
+            aria-label="Previous explanation stage"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-[#42d7f5]/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" /> Previous stage
+          </button>
+          <span className="min-w-12 text-center font-mono text-[10px] text-slate-400">
+            {forwardActiveNpn ? `${storyStageIndex + 1} / ${NPN_FORWARD_ACTIVE_STAGES.length}` : '—'}
+          </span>
+          <button
+            type="button"
+            onClick={() => navigateStoryStage(1)}
+            disabled={!forwardActiveNpn}
+            aria-label="Next explanation stage"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-[#42d7f5]/60 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next stage <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+      <div className="grid gap-2 border-t border-slate-800 bg-[#0b1420] px-4 py-3 sm:grid-cols-2 sm:gap-4">
+        <div className="min-w-0 rounded-md border border-slate-800 bg-[#101b29] px-3 py-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Forward-active current balance</p>
+          <p className="mt-1 font-mono text-sm font-semibold text-[#F4F6F8]">I<sub>E</sub> = I<sub>B</sub> + I<sub>C</sub></p>
+          {sim.region !== 'reverse-active' && (
+            <p className="mt-1 text-xs text-slate-300">
+              {sim.ieMa.toFixed(3)} mA = {sim.ibMa.toFixed(3)} mA + {sim.icMa.toFixed(3)} mA
+            </p>
+          )}
+        </div>
+        <div className="min-w-0 rounded-md border border-slate-800 bg-[#101b29] px-3 py-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Forward-active gain relationship</p>
+          <p className="mt-1 font-mono text-sm font-semibold text-[#F4F6F8]">I<sub>C</sub> ≈ β × I<sub>B</sub></p>
+          {sim.region === 'active' && (
+            <p className="mt-1 text-xs text-slate-300">
+              {sim.icMa.toFixed(3)} mA ≈ {sim.betaEffective.toFixed(1)} × {sim.ibMa.toFixed(3)} mA
+            </p>
+          )}
         </div>
       </div>
     </div>
